@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createBook } from '../../src/lib/book.js';
 import { createNote } from '../../src/lib/records.js';
 import { createRead } from '../../src/lib/reads.js';
-import { normalize, queryBooks, statusCounts, toReadQueue, queueEndRank, findDuplicate, SORTS } from '../../src/lib/library.js';
+import { normalize, queryBooks, statusCounts, toReadQueue, queueEndRank, findDuplicate, SORTS, yearsRead, finishedIn } from '../../src/lib/library.js';
 
 const T = 1_700_000_000_000;
 let n = 0;
@@ -71,6 +71,51 @@ describe('sorting by date read', () => {
       createRead({ bookId: books[2].id, finished: '2026-06-01' }, { now: T, id: 'r3' }),
     ];
     expect(titles(queryBooks(books, { sort: 'finished', reads })).slice(0, 2)).toEqual(['Emma', 'The Left Hand of Darkness']);
+  });
+});
+
+describe('books read in a year', () => {
+  const extra = book({ title: 'Kindred', authors: ['Octavia E. Butler'], status: 'read' });
+  const all = [...books, extra];
+  const reads = [
+    createRead({ bookId: books[0].id, finished: '2025-02-01' }, { now: T, id: 'r1' }),
+    createRead({ bookId: books[2].id, finished: '2019-01-01' }, { now: T, id: 'r2' }),
+    createRead({ bookId: books[2].id, finished: '2026-06-01' }, { now: T, id: 'r3' }),
+    createRead({ bookId: books[3].id, finished: '2025-11-05' }, { now: T, id: 'r4' }),
+    createRead({ bookId: books[3].id, finished: '2025-03-01' }, { now: T, id: 'r5' }),
+    createRead({ bookId: extra.id, finished: '2019-06-30' }, { now: T, id: 'r6' }),
+    { ...createRead({ bookId: books[4].id, finished: '2025-04-01' }, { now: T, id: 'r7' }), deleted: true },
+    createRead({ bookId: books[6].id, started: '2025-05-01' }, { now: T, id: 'r8' }),
+    createRead({ bookId: books[5].id, finished: '2025-01-01' }, { now: T, id: 'r9' }),
+  ];
+
+  it('narrows Read to the books with a finished read that year, whatever their status now', () => {
+    const read = (f) => queryBooks(all, { status: 'read', reads, ...f });
+    expect(titles(read({ year: 2025, sort: 'title' }))).toEqual(['Cien años de soledad', 'The Left Hand of Darkness']);
+    expect(titles(read({ year: 2025, collection: 'c1' }))).toEqual(['The Left Hand of Darkness']);
+    expect(read({ year: 2020 })).toEqual([]);
+    expect(titles(read({ year: 'all' })).sort()).toEqual(['Kindred', 'The Left Hand of Darkness']);
+  });
+
+  it('ignores the year for the other statuses', () => {
+    expect(queryBooks(all, { year: 2025, reads })).toHaveLength(7);
+    expect(titles(queryBooks(all, { status: 'want', year: 2025, sort: 'title', reads }))).toEqual(['Dune', 'Emma', 'Persuasion']);
+  });
+
+  it('sorts by the date finished in that year, not the latest read', () => {
+    expect(titles(queryBooks(all, { status: 'read', year: 2019, sort: 'finished', reads }))).toEqual(['Kindred', 'Emma']);
+    expect(titles(queryBooks(all, { status: 'read', year: '2025', sort: 'finished', reads }))).toEqual(['Cien años de soledad', 'The Left Hand of Darkness']);
+  });
+
+  it('lists the years with reads, newest first, counting each book once', () => {
+    expect(yearsRead(all, reads)).toEqual([{ year: 2026, count: 1 }, { year: 2025, count: 2 }, { year: 2019, count: 2 }]);
+    expect(yearsRead(all, [])).toEqual([]);
+  });
+
+  it('gives the date each book was finished in the year (its last read that year)', () => {
+    const dates = finishedIn(reads, 2025);
+    expect(dates.get(books[3].id)).toBe('2025-11-05');
+    expect(dates.has(books[4].id)).toBe(false);
   });
 });
 

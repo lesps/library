@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { mount, book } from './helpers.js';
 import { createCollection } from '../../src/lib/records.js';
+import { createRead } from '../../src/lib/reads.js';
 
 const shelf = () => [
   book({ title: 'Dune', authors: ['Frank Herbert'], status: 'want', queueRank: 'b' }),
@@ -38,6 +39,80 @@ describe('library', () => {
     expect(t.titles().sort()).toEqual(['Emma', 'Persuasion']);
     t.type('input.search', 'zzz');
     expect(t.$('.no-results')).toBeTruthy();
+  });
+
+  describe('books read in a year', () => {
+    const readShelf = () => {
+      const bs = [
+        book({ title: 'Emma', status: 'read' }),
+        book({ title: 'Kindred', status: 'reading' }),
+        book({ title: 'Circe', status: 'read' }),
+        book({ title: 'Beloved', status: 'read' }),
+        book({ title: 'Dune', status: 'want' }),
+      ];
+      const r = (b, finished, i) => createRead({ bookId: b.id, finished }, { now: 1, id: `r${i}` });
+      const reads = [r(bs[0], '2026-02-03', 1), r(bs[1], '2024-05-01', 2), r(bs[1], '2026-02-20', 3), r(bs[2], '2026-09-10', 4), r(bs[3], '2024-12-01', 5)];
+      return { books: bs, data: { reads } };
+    };
+
+    const year = (t, y) => t.$(`.read-years [data-year="${y}"]`).click();
+    const pressed = (t) => t.$('.read-years [aria-pressed="true"]')?.dataset.year;
+
+    it('shows the years under Read, and a year’s books in the order they were finished', async () => {
+      const t = await mount(readShelf());
+      expect(t.$('.read-years')).toBe(null);
+      t.$('.chips [data-status="read"]').click();
+      expect(t.$$('.read-years button').map((b) => [b.dataset.year, b.querySelector('.count')?.textContent])).toEqual([['all', undefined], ['2026', '3'], ['2024', '2']]);
+      expect(pressed(t)).toBe('all');
+      year(t, 2024);
+      expect(t.titles()).toEqual(['Beloved', 'Kindred']);
+      expect(t.$('select.sort').value).toBe('finished');
+      expect(t.$('.year-bar').textContent).toMatch(/2 books finished in 2024/);
+      year(t, 2026);
+      expect(t.titles()).toEqual(['Circe', 'Kindred', 'Emma']);
+      expect(pressed(t)).toBe('2026');
+    });
+
+    it('All years shows every read book again, and leaving Read lets go of the year', async () => {
+      const t = await mount(readShelf());
+      t.$('.chips [data-status="read"]').click();
+      year(t, 2026);
+      year(t, 'all');
+      expect(t.$('.year-bar')).toBe(null);
+      expect(t.titles().sort()).toEqual(['Beloved', 'Circe', 'Emma']);
+      year(t, 2026);
+      t.$('.chips [data-status="all"]').click();
+      expect(t.$('.read-years')).toBe(null);
+      expect(t.titles()).toHaveLength(5);
+      t.$('.chips [data-status="read"]').click();
+      expect(pressed(t)).toBe('all');
+    });
+
+    it('says when each was finished in the list layout', async () => {
+      const t = await mount(readShelf());
+      t.$('.chips [data-status="read"]').click();
+      year(t, 2024);
+      t.$('button.layout').click();
+      expect(t.$$('.shelf .finished-on').map((e) => e.textContent)).toEqual(['Finished Dec 1', 'Finished May 1']);
+    });
+
+    it('opens that year’s stats, is remembered, and is cleared with the other filters', async () => {
+      const t = await mount(readShelf());
+      t.$('.chips [data-status="read"]').click();
+      year(t, 2024);
+      await t.app.actions.flush();
+      const t2 = await mount({ store: t.store });
+      expect(t2.titles()).toEqual(['Beloved', 'Kindred']);
+      t2.type('input.search', 'zzz');
+      t2.button('Clear filters').click();
+      expect(t2.$('.read-years')).toBe(null);
+      t2.$('.chips [data-status="read"]').click();
+      expect(pressed(t2)).toBe('all');
+      year(t2, 2024);
+      t2.button('Stats for 2024').click();
+      expect(t2.$('main').dataset.view).toBe('stats');
+      expect(t2.$('.year-chips [aria-pressed="true"]').textContent).toBe('2024');
+    });
   });
 
   it('keeps typing focus while the list filters', async () => {

@@ -83,8 +83,10 @@ export function statsView(ctx) {
       h('div', { class: 'card' }, h('p', { class: 'kpi-label' }, 'Longest'), h('ul', { class: 'finished-mini' }, bookLine(actions, s.longest, null, `${fmt(s.longest.pages)} pages`))),
       h('div', { class: 'card' }, h('p', { class: 'kpi-label' }, 'Shortest'), h('ul', { class: 'finished-mini' }, bookLine(actions, s.shortest, null, `${fmt(s.shortest.pages)} pages`)))) : null,
 
-    h('section', { class: 'card' },
-      h('h2', {}, `Finished in ${year}`),
+    h('section', { class: 'card finished-card' },
+      h('div', { class: 'card-head' },
+        h('h2', {}, `Finished in ${year}`),
+        s.count ? h('button', { type: 'button', class: 'link shelf-link', onclick: () => actions.showYear(year) }, 'See them on the shelf') : null),
       s.count ? h('ol', { class: 'finished-list' }, s.entries.slice(0, state.statsShowAll ? Infinity : SHOW).map(({ book: b, read, reread }) => bookLine(actions, b,
         h('span', { class: 'fl-meta' }, h('span', { class: 'fl-date' }, formatDate(read.finished, now())), reread ? h('span', { class: 'reread' }, 'Reread') : null, paws(b.rating, 'small')))))
         : h('p', { class: 'muted' }, year > current ? 'This year hasn’t started.' : 'No books with a finish date in this year.'),

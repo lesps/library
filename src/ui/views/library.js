@@ -4,10 +4,11 @@ import { ICONS, PAW } from '../icons.js';
 import { coverEl, displayTitle } from '../cover.js';
 import { mascot } from '../cat-layer.js';
 import { shelf } from '../shelf.js';
-import { queryBooks, statusCounts, SORTS } from '../../lib/library.js';
+import { queryBooks, statusCounts, SORTS, yearsRead, finishedIn } from '../../lib/library.js';
 import { STATUS_LABELS } from '../../lib/book.js';
 import { readCounts } from '../../lib/reads.js';
 import { seriesLabel } from '../../lib/series.js';
+import { formatDate } from '../../lib/dates.js';
 
 const CHIPS = [['all', 'All'], ['reading', 'Reading'], ['want', 'Want to read'], ['read', 'Read'], ['none', 'No status']];
 const LONG_PRESS = 450;
@@ -47,6 +48,13 @@ export function libraryView(ctx) {
   const collections = actions.collections();
   const books = queryBooks(state.data.books, { ...lib, notes: state.data.notes, reads: state.data.reads });
   const times = lib.layout === 'list' ? readCounts(state.data.reads) : null;
+  const year = lib.status === 'read' && lib.year !== 'all' ? lib.year : null;
+  const years = lib.status === 'read' ? yearsRead(state.data.books, state.data.reads) : [];
+  if (year && !years.some((y) => y.year === year)) { years.push({ year, count: 0 }); years.sort((a, b) => b.year - a.year); }
+  // In the list, the day each book was finished: in the chosen year, else its latest read when sorted by date read.
+  const finishedOn = lib.layout !== 'list' ? null
+    : year ? finishedIn(state.data.reads, year)
+      : lib.sort === 'finished' ? new Map([...times].filter(([, e]) => e.last).map(([id, e]) => [id, e.last])) : null;
   const order = books.map((b) => b.id);
   const sel = state.selection;
   const nameOf = new Map(collections.map((c) => [c.id, c.name]));
@@ -59,6 +67,7 @@ export function libraryView(ctx) {
         h('span', { class: 'title' }, displayTitle(b)),
         h('span', { class: 'author' }, b.needsLookup ? 'Details pending' : b.authors.join(', ')),
         lib.layout === 'list' ? h('span', { class: 'row-extra' }, stamp(b.status), paws(b.rating, 'small'),
+          finishedOn?.has(b.id) ? h('span', { class: 'finished-on' }, `Finished ${formatDate(finishedOn.get(b.id), year ? new Date(year, 0, 1).getTime() : ctx.now())}`) : null,
           b.seriesName ? h('span', { class: 'series' }, seriesLabel(b)) : null,
           (times.get(b.id)?.count ?? 0) > 1 ? h('span', { class: 'reads-count' }, `Read ${times.get(b.id).count}×`) : null,
           b.collectionIds.length ? h('span', { class: 'in' }, b.collectionIds.map((id) => nameOf.get(id)).filter(Boolean).join(', ')) : null) : null),
@@ -113,8 +122,14 @@ export function libraryView(ctx) {
       })),
     h('div', { class: 'chips', role: 'group', 'aria-label': 'Status' },
       CHIPS.filter(([s]) => s !== 'none' || counts.none || lib.status === 'none').map(([s, label]) => h('button', {
-        type: 'button', 'data-status': s, 'aria-pressed': String(lib.status === s), onclick: () => actions.setFilter({ status: s }),
+        type: 'button', 'data-status': s, 'aria-pressed': String(lib.status === s), onclick: () => actions.setFilter(s === 'read' ? { status: s } : { status: s, year: 'all' }),
       }, label, h('span', { class: 'count' }, String(counts[s]))))),
+    years.length ? h('div', { class: 'chips read-years', role: 'group', 'aria-label': 'Year read' },
+      h('button', { type: 'button', 'data-year': 'all', 'aria-pressed': String(!year), onclick: () => actions.setFilter({ year: 'all' }) }, 'All years'),
+      years.map(({ year: y, count }) => h('button', {
+        type: 'button', 'data-year': String(y), 'aria-pressed': String(y === year),
+        onclick: () => actions.setFilter(year ? { year: y } : { year: y, sort: 'finished' }),
+      }, String(y), h('span', { class: 'count' }, String(count))))) : null,
     h('div', { class: 'filters' },
       h('select', { class: 'collection-filter', 'aria-label': 'Collection', onchange: (e) => actions.setFilter({ collection: e.target.value }) },
         h('option', { value: 'all', selected: lib.collection === 'all' }, 'All collections'),
@@ -123,8 +138,12 @@ export function libraryView(ctx) {
       h('select', { class: 'sort', 'aria-label': 'Sort by', onchange: (e) => actions.setFilter({ sort: e.target.value }) },
         Object.entries(SORTS).map(([k, s]) => h('option', { value: k, selected: lib.sort === k }, s.label)))));
 
-  const w = state.workers;
+  // A pressed chip scrolled out of its row (Read, or an early year, opened from the stats page) is brought into view.
+  afterRender(() => { for (const c of controls.querySelectorAll('.chips [aria-pressed="true"]')) c.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); });
   const status = workerProgress(state, ctx.now());
+  const yearBar = year ? h('div', { class: 'year-bar' },
+    h('span', { class: 'yb-text' }, `${plural(books.length, 'book')} finished in ${year}`),
+    h('button', { type: 'button', class: 'link yb-stats', onclick: () => actions.openStatsYear(year) }, `Stats for ${year}`)) : null;
 
   let list;
   if (books.length) {
@@ -134,7 +153,7 @@ export function libraryView(ctx) {
   } else {
     list = h('div', { class: 'no-results' }, mascot('search'),
       h('p', {}, 'No books match.'),
-      h('button', { type: 'button', class: 'btn small', onclick: () => actions.setFilter({ status: 'all', collection: 'all', query: '' }) }, 'Clear filters'));
+      h('button', { type: 'button', class: 'btn small', onclick: () => actions.setFilter({ status: 'all', collection: 'all', year: 'all', query: '' }) }, 'Clear filters'));
   }
 
   const bar = sel ? h('div', { class: 'bulkbar', role: 'toolbar', 'aria-label': 'Selected books' },
@@ -147,5 +166,5 @@ export function libraryView(ctx) {
       h('button', { type: 'button', 'data-bulk': 'delete', class: 'danger', disabled: !sel.size, onclick: () => actions.bulkDelete() }, 'Delete'),
       h('button', { type: 'button', 'data-bulk': 'more', 'aria-label': 'More actions', disabled: !sel.size, html: ICONS.more, onclick: () => actions.bulkMore() }))) : null;
 
-  return h('section', { class: `library${sel ? ' selecting' : ''}` }, header, backupNudge(ctx), controls, status, list, bar);
+  return h('section', { class: `library${sel ? ' selecting' : ''}` }, header, backupNudge(ctx), controls, status, yearBar, list, bar);
 }

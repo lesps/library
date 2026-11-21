@@ -4,6 +4,7 @@ import { rankBetween } from './rank.js';
 import { cleanIsbn } from './isbn.js';
 import { readCounts } from './reads.js';
 import { bySeriesNumber } from './series.js';
+import { isYmd } from './dates.js';
 
 export { normalize };
 
@@ -26,8 +27,34 @@ function haystack(b, noteText) {
   return normalize([b.title, b.subtitle, ...b.authors, b.seriesName, b.isbn13, b.isbn10, b.publisher, noteText, b.review].join(' '));
 }
 
+// bookId → the day each book was last finished in `year` (finished reads with a date).
+export function finishedIn(reads, year) {
+  const out = new Map();
+  const prefix = `${year}-`;
+  for (const r of reads) {
+    if (r.deleted || !r.done || !isYmd(r.finished) || !r.finished.startsWith(prefix)) continue;
+    if (r.finished > (out.get(r.bookId) ?? '')) out.set(r.bookId, r.finished);
+  }
+  return out;
+}
+
+// The years live books were finished in, newest first, with how many books (a book read twice counts once).
+export function yearsRead(books, reads) {
+  const live = new Set(books.filter((b) => !b.deleted).map((b) => b.id));
+  const byYear = new Map();
+  for (const r of reads) {
+    if (r.deleted || !r.done || !isYmd(r.finished) || !live.has(r.bookId)) continue;
+    const y = Number(r.finished.slice(0, 4));
+    byYear.set(y, (byYear.get(y) ?? new Set()).add(r.bookId));
+  }
+  return [...byYear].sort((a, b) => b[0] - a[0]).map(([year, ids]) => ({ year, count: ids.size }));
+}
+
 // status: a status or 'all'; collection: an id, 'none' (in no collection) or 'all'; query: words.
-export function queryBooks(books, { status = 'all', collection = 'all', query = '', sort = 'added', notes = [], reads = [] } = {}) {
+// year (with status 'read' only): the books finished that year, whatever their status now (a reread
+// in progress included), as the stats page counts them; Date read then sorts by that year's finish.
+export function queryBooks(books, { status = 'all', collection = 'all', year = 'all', query = '', sort = 'added', notes = [], reads = [] } = {}) {
+  const inYear = status === 'read' && year !== 'all' && year != null ? finishedIn(reads, year) : null;
   const words = normalize(query).split(' ').filter(Boolean).map((w) => (/^[\d-]+x?$/i.test(w) ? cleanIsbn(w).toLowerCase() || w : w));
   let noteText = null;
   if (words.length && notes.length) {
@@ -36,13 +63,14 @@ export function queryBooks(books, { status = 'all', collection = 'all', query = 
   }
   const out = books.filter((b) => {
     if (b.deleted) return false;
-    if (status !== 'all' && b.status !== status) return false;
+    if (inYear ? !inYear.has(b.id) : status !== 'all' && b.status !== status) return false;
     if (collection === 'none' ? b.collectionIds.length > 0 : collection !== 'all' && !b.collectionIds.includes(collection)) return false;
     if (!words.length) return true;
     const hay = haystack(b, noteText?.get(b.id) ?? '');
     return words.every((w) => hay.includes(w));
   });
-  const by = sort === 'finished' ? SORTS.finished.cmp(readCounts(reads)) : (SORTS[sort] ?? SORTS.added).cmp;
+  const last = sort !== 'finished' ? null : inYear ? new Map([...inYear].map(([id, day]) => [id, { last: day }])) : readCounts(reads);
+  const by = last ? SORTS.finished.cmp(last) : (SORTS[sort] ?? SORTS.added).cmp;
   return out.sort(by);
 }
 

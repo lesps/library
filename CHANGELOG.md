@@ -2,6 +2,15 @@
 
 Each release's bullets are shown in the app's "What's new" note, so they're written for the person using Catalog. Notes for developers go under a "### Developer" heading, which the app skips.
 
+## 0.6.2 — 2026-11-21
+
+- See the books you read in a year on your shelves: press Read in the Library and pick a year. They're shown in the order you finished them, with the finish date in the list view, and the count matches your reading stats (a book you're rereading now still shows in the year you first finished it).
+- On the stats page, "See them on the shelf" opens the year's books in the Library, and the Library links back to the year's stats.
+
+### Developer
+
+- `finishedIn`, `yearsRead` and a `year` option for `queryBooks` in `src/lib/library.js`; `year` joins the remembered library prefs.
+
 ## 0.6.1 — 2026-11-08
 
 - Discover no longer deals several editions or translations of the same book. Titles are compared without subtitles, edition and imprint words or volume numbers, and authors are matched across spellings ("Dostoyevsky", "Dostoïevski") and name order ("Murakami Haruki"). Of several editions, it shows the one most readers have logged.

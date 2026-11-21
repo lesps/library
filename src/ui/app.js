@@ -53,7 +53,7 @@ export const TABS = [
   { view: 'settings', label: 'Settings', icon: 'settings' },
 ];
 const VIEWS = { library: libraryView, book: bookView, reading: readingView, stats: statsView, add: addView, collections: collectionsView, series: seriesView, discover: discoverView, lanes: lanesView, dismissed: dismissedView, pages: pagesView, explore: exploreView, settings: settingsView, import: importView, snapshots: snapshotsView, deleted: deletedView };
-const PREF_KEYS = ['layout', 'sort', 'status', 'collection'];
+const PREF_KEYS = ['layout', 'sort', 'status', 'collection', 'year'];
 const DAY = 86_400_000;
 const RETRY_MS = 15_000;
 
@@ -96,7 +96,7 @@ export function mountApp(root, opts = {}) {
     data: emptyData(),
     meta: {},
     route: parseRoute(win.location.hash),
-    library: { status: 'all', collection: 'all', query: '', sort: 'added', layout: 'grid' },
+    library: { status: 'all', collection: 'all', year: 'all', query: '', sort: 'added', layout: 'grid' },
     selection: null,
     online: isOnline(),
     saveError: null,
@@ -671,8 +671,19 @@ export function mountApp(root, opts = {}) {
       render();
     },
     showCollection(id) {
-      Object.assign(state.library, { collection: id, status: 'all', query: '' });
+      Object.assign(state.library, { collection: id, status: 'all', year: 'all', query: '' });
       go('/library');
+    },
+    // The library filtered to the books finished in `year`, in the order they were finished.
+    showYear(year) {
+      Object.assign(state.library, { year, status: 'read', collection: 'all', query: '', sort: 'finished' });
+      setMeta({ prefs: Object.fromEntries(PREF_KEYS.map((k) => [k, state.library[k]])) });
+      go('/library');
+    },
+    openStatsYear(year) {
+      state.statsYear = year;
+      state.statsShowAll = false;
+      go('/stats');
     },
     startSelect(id) {
       state.selection = new Set(id ? [id] : []);
@@ -1364,6 +1375,7 @@ export function mountApp(root, opts = {}) {
     }
     for (const k of PREF_KEYS) if (meta.prefs?.[k] != null) state.library[k] = meta.prefs[k];
     if (state.library.collection !== 'all' && state.library.collection !== 'none' && !data.collections.some((c) => c.id === state.library.collection && !c.deleted)) state.library.collection = 'all';
+    if (state.library.year !== 'all' && !Number.isInteger(state.library.year)) state.library.year = 'all';
     state.loading = false;
     render();
     announceUpdate();

@@ -199,6 +199,11 @@ label { display: block; }
 .chips .count { font-weight: 500; opacity: 0.75; font-size: 13px; }
 .filters { display: flex; gap: 8px; margin-top: 10px; }
 .filters select { flex: 1; font-size: 15px; padding: 7px 30px 7px 10px; }
+.year-bar { display: flex; align-items: baseline; gap: 12px; margin: 2px 0 4px; font-size: 14px; }
+.year-bar .yb-text { font-weight: 650; }
+.year-bar .yb-stats { margin-left: auto; font-size: 14px; }
+.read-years { margin-top: 8px; }
+.read-years button { padding-block: 4px; font-size: 13px; }
 .worker-status { font-size: 13px; color: var(--ink-2); margin: 2px 0 8px; }
 
 .shelf { position: relative; margin: 6px -6px 0; }
@@ -508,6 +513,7 @@ button.col { cursor: pointer; }
 .r-series { display: block; padding: 2px 0 0; font-size: 13px; text-align: left; }
 .r-series-go { font-weight: 700; }
 .row-extra .series { font-size: 12px; color: var(--ink-2); }
+.row-extra .finished-on { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
 .series-head { margin-bottom: 10px; }
 .series-head .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
 .series-head h1 { font-size: 30px; margin: 2px 0 4px; }

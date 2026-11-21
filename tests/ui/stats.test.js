@@ -37,6 +37,21 @@ describe('stats page', () => {
     expect(t.$$('.finished-list .fl-title').map((e) => e.textContent)).toEqual(['Circe', 'Kindred', 'Emma']);
   });
 
+  it('opens the year’s books on the library shelf, with the Read and year chips scrolled into view', async () => {
+    const t = await open();
+    t.button('2024').click();
+    const shown = [];
+    Element.prototype.scrollIntoView = function scrollIntoView() { shown.push(this); };
+    t.$('.finished-card .shelf-link').click();
+    await t.tick();
+    delete Element.prototype.scrollIntoView;
+    expect(new Set(shown.map((e) => e.dataset.status ?? e.dataset.year))).toEqual(new Set(['read', '2024']));
+    expect(t.$('main').dataset.view).toBe('library');
+    expect(t.$('.chips [data-status="read"]').getAttribute('aria-pressed')).toBe('true');
+    expect(t.$('.read-years [aria-pressed="true"]').dataset.year).toBe('2024');
+    expect(t.titles()).toEqual(['Beloved']);
+  });
+
   it('shows the first ten books of a big year, then all on request', async () => {
     const many = Array.from({ length: 14 }, (_, i) => book({ title: `B${i}`, status: 'read', finished: `2026-03-${String(i + 1).padStart(2, '0')}` }));
     const t = await mount({ books: many });
