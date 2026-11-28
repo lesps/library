@@ -2,14 +2,17 @@
 
 Each release's bullets are shown in the app's "What's new" note, so they're written for the person using Catalog. Notes for developers go under a "### Developer" heading, which the app skips.
 
-## 0.6.2 — 2026-11-21
+## 0.6.2 — 2026-11-28
 
+- Reading stats has an All time view: your lifetime totals (books, pages, average rating and length), books finished each year, and a year-by-year table of books, pages and average rating. Tap a year to open its stats, or All time to go back.
 - See the books you read in a year on your shelves: press Read in the Library and pick a year. They're shown in the order you finished them, with the finish date in the list view, and the count matches your reading stats (a book you're rereading now still shows in the year you first finished it).
 - On the stats page, "See them on the shelf" opens the year's books in the Library, and the Library links back to the year's stats.
 
 ### Developer
 
 - `finishedIn`, `yearsRead` and a `year` option for `queryBooks` in `src/lib/library.js`; `year` joins the remembered library prefs.
+- `allTimeStats` in `src/lib/stats.js`; `yearStats` and it share one `totals` helper.
+- The stats page's Longest/Shortest cards no longer overflow on a long title (grid columns `minmax(0, 1fr)`).
 
 ## 0.6.1 — 2026-11-08
 

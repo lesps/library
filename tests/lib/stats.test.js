@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createBook } from '../../src/lib/book.js';
-import { yearStats, yearsSummary, undatedReads, pace, dayOfYear } from '../../src/lib/stats.js';
+import { yearStats, yearsSummary, allTimeStats, undatedReads, pace, dayOfYear } from '../../src/lib/stats.js';
 import { createRead } from '../../src/lib/reads.js';
 import { sanitizeSettings } from '../../src/lib/settings.js';
 
@@ -84,6 +84,36 @@ describe('yearsSummary', () => {
 
   it('is just this year for a library with no dated reads', () => {
     expect(yearsSummary([], [], 2026)).toEqual([{ year: 2026, count: 0, pages: 0 }]);
+  });
+});
+
+describe('allTimeStats', () => {
+  const s = allTimeStats(books, reads);
+
+  it('counts every finished read, dated or not, and books marked read with no reads', () => {
+    expect(s.count).toBe(8);
+    expect(s.undated).toBe(2);
+    expect(s.rereads).toBe(1);
+    expect(s.since).toBe(2021);
+  });
+
+  it('adds up pages and ratings across every read, like a year does', () => {
+    expect(s).toMatchObject({ pages: 1820, unknownPages: 3, avgPages: 364, avgRating: 4 });
+    expect(s.longest.title).toBe('Long');
+    expect(s.shortest.title).toBe('Short');
+  });
+
+  it('sums up each year with reads, newest first', () => {
+    expect(s.years).toEqual([
+      { year: 2026, count: 4, rereads: 1, pages: 1320, avgRating: 4 },
+      { year: 2023, count: 1, rereads: 0, pages: 200, avgRating: null },
+      { year: 2021, count: 1, rereads: 0, pages: 300, avgRating: null },
+    ]);
+    expect(s.years.reduce((n, y) => n + y.count, 0) + s.undated).toBe(s.count);
+  });
+
+  it('is empty, not broken, for a library with no reads', () => {
+    expect(allTimeStats([], [])).toMatchObject({ count: 0, undated: 0, since: null, pages: 0, avgRating: null, longest: null, years: [] });
   });
 });
 

@@ -52,6 +52,55 @@ describe('stats page', () => {
     expect(t.titles()).toEqual(['Beloved']);
   });
 
+  describe('all time', () => {
+    const tiles = (t) => Object.fromEntries(t.$$('.kpi').map((k) => [k.querySelector('.kpi-label').textContent, k.querySelector('.kpi-value').textContent]));
+
+    it('is the first chip, and shows lifetime totals instead of a year’s goal and months', async () => {
+      const t = await open();
+      const chip = t.$('.year-chips button');
+      expect(chip.textContent).toBe('All time');
+      chip.click();
+      expect(t.$('.year-chips [aria-pressed="true"]').textContent).toBe('All time');
+      expect(tiles(t)).toMatchObject({ Books: '5', Pages: '1,280', 'Average rating': '4.5', 'Average length': '320 pages' });
+      expect(t.$('.kpi-sub').textContent).toBe('since 2024');
+      expect(t.$('.goal-card')).toBe(null);
+      expect(t.$('.by-month')).toBe(null);
+      expect(t.$$('.by-year .col.off')).toHaveLength(0);
+    });
+
+    it('sums up each year in a table, and a year opens its own stats', async () => {
+      const t = await open();
+      t.button('All time').click();
+      const rows = t.$$('.year-table tbody tr').map((r) => [...r.cells].map((c) => c.textContent));
+      expect(rows).toEqual([
+        ['2026', '3', '960', '4.5'],
+        ['2024', '1', '320', '–'],
+        ['No finish date', '1', '–', '–'],
+      ]);
+      t.$('.year-table tbody button').click();
+      expect(t.$('.year-chips [aria-pressed="true"]').textContent).toBe('2026');
+      expect(t.$('.by-month')).toBeTruthy();
+    });
+
+    it('gives each year’s average rating to one decimal place', async () => {
+      const t = await mount({ books: [book({ title: 'A', status: 'read', finished: '2025-01-01', rating: 4 }), book({ title: 'B', status: 'read', finished: '2025-02-01', rating: 4 })] });
+      t.app.actions.go('/stats');
+      t.button('All time').click();
+      expect(t.$('.year-table tbody tr').cells[3].textContent).toBe('4.0');
+    });
+
+    it('opens every read book on the shelf, latest finished first', async () => {
+      const t = await open();
+      t.button('All time').click();
+      t.$('.all-time-card .shelf-link').click();
+      expect(t.$('main').dataset.view).toBe('library');
+      expect(t.$('.chips [data-status="read"]').getAttribute('aria-pressed')).toBe('true');
+      expect(t.$('.read-years [aria-pressed="true"]').dataset.year).toBe('all');
+      expect(t.$('select.sort').value).toBe('finished');
+      expect(t.titles().slice(0, 4)).toEqual(['Circe', 'Kindred', 'Emma', 'Beloved']);
+    });
+  });
+
   it('shows the first ten books of a big year, then all on request', async () => {
     const many = Array.from({ length: 14 }, (_, i) => book({ title: `B${i}`, status: 'read', finished: `2026-03-${String(i + 1).padStart(2, '0')}` }));
     const t = await mount({ books: many });

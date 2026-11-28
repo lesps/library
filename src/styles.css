@@ -456,9 +456,17 @@ button.col { cursor: pointer; }
 .chart-axis span.on { color: var(--ink); font-weight: 700; }
 .chart-tip { position: absolute; top: -6px; z-index: 1; padding: 4px 8px; border-radius: 6px; background: var(--ink); color: var(--page); font-size: 12px; white-space: nowrap; pointer-events: none; }
 
-.extremes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
-.extremes .card { margin: 0; padding: 10px 12px; }
+.extremes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.extremes .card { margin: 0; padding: 10px 12px; min-width: 0; }
 .finished-list, .finished-mini { list-style: none; margin: 0; padding: 0; }
+.year-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; font-size: 15px; }
+.year-table th, .year-table td { padding: 9px 4px; text-align: right; border-top: 1px solid var(--line); }
+.year-table thead th { border-top: 0; padding-block: 4px; font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.year-table th:first-child { text-align: left; padding-left: 0; }
+.year-table td:last-child, .year-table th:last-child { padding-right: 0; }
+.year-table tbody th { font-weight: 600; }
+.year-table tbody th .link { font: inherit; font-weight: 650; padding: 0; }
+.year-table .yt-undated th, .year-table .yt-undated td { color: var(--ink-2); font-weight: 500; }
 .fl-book { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 0; border: 0; background: none; text-align: left; }
 .finished-list li + li .fl-book { border-top: 1px solid var(--line); }
 .fl-book .thumb { width: 36px; }

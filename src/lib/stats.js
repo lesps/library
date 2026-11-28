@@ -19,25 +19,19 @@ function dated(books, reads) {
   return reads.filter((r) => !r.deleted && r.done && isYmd(r.finished) && live.has(r.bookId)).map((read) => ({ read, book: live.get(read.bookId) }));
 }
 
-export function yearStats(books, reads, year) {
+const readsByBook = (reads) => {
   const byBook = new Map();
   for (const r of reads) if (!r.deleted) byBook.set(r.bookId, [...(byBook.get(r.bookId) ?? []), r]);
-  const entries = dated(books, reads).filter((e) => e.read.finished.startsWith(`${year}-`))
-    .sort((a, b) => b.read.finished.localeCompare(a.read.finished) || a.book.title.localeCompare(b.book.title))
-    .map((e) => ({ ...e, reread: isReread(e.read, byBook.get(e.book.id) ?? []) }));
+  return byBook;
+};
+
+// Totals over entries ({ book, reread }): pages and ratings count once per read.
+function totals(entries) {
   const paged = entries.filter((e) => e.book.pages);
   const rated = entries.filter((e) => e.book.rating > 0);
-  const byMonth = Array.from({ length: 12 }, (_, month) => ({ month, count: 0, pages: 0 }));
-  for (const e of entries) {
-    const m = byMonth[Number(e.read.finished.slice(5, 7)) - 1];
-    m.count += 1;
-    m.pages += e.book.pages ?? 0;
-  }
   const pages = paged.reduce((n, e) => n + e.book.pages, 0);
   const bySize = [...paged].sort((a, b) => b.book.pages - a.book.pages);
   return {
-    year,
-    entries,
     count: entries.length,
     rereads: entries.filter((e) => e.reread).length,
     pages,
@@ -46,7 +40,50 @@ export function yearStats(books, reads, year) {
     avgRating: rated.length ? Math.round((rated.reduce((n, e) => n + e.book.rating, 0) / rated.length) * 10) / 10 : null,
     longest: bySize[0]?.book ?? null,
     shortest: bySize.at(-1)?.book ?? null,
-    byMonth,
+  };
+}
+
+export function yearStats(books, reads, year) {
+  const byBook = readsByBook(reads);
+  const entries = dated(books, reads).filter((e) => e.read.finished.startsWith(`${year}-`))
+    .sort((a, b) => b.read.finished.localeCompare(a.read.finished) || a.book.title.localeCompare(b.book.title))
+    .map((e) => ({ ...e, reread: isReread(e.read, byBook.get(e.book.id) ?? []) }));
+  const byMonth = Array.from({ length: 12 }, (_, month) => ({ month, count: 0, pages: 0 }));
+  for (const e of entries) {
+    const m = byMonth[Number(e.read.finished.slice(5, 7)) - 1];
+    m.count += 1;
+    m.pages += e.book.pages ?? 0;
+  }
+  return { year, entries, ...totals(entries), byMonth };
+}
+
+// Every read ever: each finished read of a live book, dated or not, plus one for each book marked
+// read with no reads (the same books undatedReads lists). `years` sums up each year with reads,
+// newest first; `undated` is the rest, so the years and `undated` add up to `count`.
+export function allTimeStats(books, reads) {
+  const byBook = readsByBook(reads);
+  const live = books.filter((b) => !b.deleted);
+  const entries = [];
+  for (const b of live) {
+    const done = (byBook.get(b.id) ?? []).filter((r) => r.done);
+    if (!done.length && b.status === 'read') entries.push({ book: b, read: null, reread: false });
+    for (const r of done) entries.push({ book: b, read: r, reread: isReread(r, done) });
+  }
+  const byYear = new Map();
+  for (const e of entries) {
+    if (!isYmd(e.read?.finished)) continue;
+    const y = Number(e.read.finished.slice(0, 4));
+    byYear.set(y, [...(byYear.get(y) ?? []), e]);
+  }
+  const years = [...byYear].sort((a, b) => b[0] - a[0]).map(([year, es]) => {
+    const t = totals(es);
+    return { year, count: t.count, rereads: t.rereads, pages: t.pages, avgRating: t.avgRating };
+  });
+  return {
+    ...totals(entries),
+    since: years.at(-1)?.year ?? null,
+    undated: entries.length - years.reduce((n, y) => n + y.count, 0),
+    years,
   };
 }
 
